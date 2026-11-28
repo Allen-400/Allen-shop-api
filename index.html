@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Allen_Shop - Tienda Online</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; background-color: #f4f4f9; color: #333; }
+        h1 { color: #2c3e50; }
+        .producto-card { background: white; padding: 15px; margin-bottom: 10px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); max-width: 400px; }
+        button { background: #27ae60; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #219653; }
+        #mensaje { margin-top: 20px; font-weight: bold; font-size: 16px; }
+    </style>
+</head>
+<body>
+
+    <h1>🛍️ Bienvenidos a Allen_Shop</h1>
+    <p>Catálogo de productos disponibles en tiempo real:</p>
+
+    <div id="lista-productos">Cargando productos...</div>
+    <div id="mensaje"></div>
+
+    <script>
+        const API_URL = 'http://localhost:3000/api';
+
+        // Función para cargar los productos desde tu API
+        async function cargarProductos() {
+            try {
+                const respuesta = await fetch(`${API_URL}/productos`);
+                const productos = await respuesta.json();
+                
+                const contenedor = document.getElementById('lista-productos');
+                contenedor.innerHTML = '';
+
+                if (productos.length === 0) {
+                    contenedor.innerHTML = '<p>No hay productos disponibles por ahora.</p>';
+                    return;
+                }
+
+                productos.forEach(prod => {
+                    contenedor.innerHTML += `
+                        <div class="producto-card">
+                            <h3>📦 ${prod.nombre}</h3>
+                            <p><strong>Precio:</strong> $${prod.precio}</p>
+                            <p><strong>Stock disponible:</strong> ${prod.cantidad}</p>
+                            <button onclick="comprar('${prod._id}', ${prod.precio})">Comprar 1 unidad</button>
+                        </div>
+                    `;
+                });
+            } catch (error) {
+                console.error('Error al conectar con la API:', error);
+                document.getElementById('lista-productos').innerHTML = '<p style="color: red;">❌ Error al conectar con el servidor.</p>';
+            }
+        }
+
+        // Función para registrar la compra y descontar stock automáticamente
+        async function comprar(idProducto, precioProducto) {
+            const mensajeDiv = document.getElementById('mensaje');
+            try {
+                const respuesta = await fetch(`${API_URL}/ventas`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        producto: idProducto,
+                        cantidad: 1,
+                        total: precioProducto
+                    })
+                });
+
+                const resultado = await respuesta.json();
+
+                if (respuesta.ok) {
+                    mensajeDiv.style.color = '#27ae60';
+                    mensajeDiv.innerText = '✅ ' + resultado.mensaje;
+                    // Recargar los productos para reflejar el nuevo stock en la web
+                    cargarProductos();
+                } else {
+                    mensajeDiv.style.color = '#c0392b';
+                    mensajeDiv.innerText = '❌ ' + (resultado.error || 'No se pudo procesar la compra');
+                }
+            } catch (error) {
+                console.error('Error en la compra:', error);
+                mensajeDiv.style.color = '#c0392b';
+                mensajeDiv.innerText = '❌ Error de red al intentar comprar.';
+            }
+        }
+
+        // Cargar los productos al abrir la página
+        cargarProductos();
+    </script>
+
+</body>
+</html>
